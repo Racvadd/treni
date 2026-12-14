@@ -699,6 +699,14 @@
     const dataIt = iso => { const p = String(iso).split('-'); return p.length === 3 ? `${p[2]}/${p[1]}/${p[0]}` : ''; };
     const genId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
     const leggiJSON = (k, def) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : def; } catch (e) { return def; } };
+
+    // Gli orari arrivano dal foglio "Orari" tramite il server; l'ultima versione ricevuta resta
+    // salvata sul telefono, così anche un avvio senza rete mostra gli orari aggiornati.
+    const CONFIG_KEY = 'treni_config_orari';
+    (function () {
+      const salvata = leggiJSON(CONFIG_KEY, null);
+      if (salvata && salvata.orari && Array.isArray(salvata.ordine) && salvata.ordine.length) CONFIG = salvata;
+    })();
     const classeRitardo = r => (r <= 0 ? 'verde' : (r <= 5 ? 'giallo' : 'rosso'));
     const testoRitardo = r => (r <= 0 ? 'In orario' : `+${r} min`);
     const firmaRiga = r => [r[0], r[1], r[5], r[6]].join('|');
@@ -1879,11 +1887,19 @@
         const srvCfg = await apiCall('config');
         if (srvCfg && srvCfg.orari) {
           CONFIG = srvCfg;
+          try { localStorage.setItem(CONFIG_KEY, JSON.stringify(srvCfg)); } catch (e) {}
           popolaTreni();
           applicaSelezione(selezioneDaStorage());
           if (CONFIG.tz && !CONFIG.tz.ok) {
             const el = $('avviso_tz');
             el.textContent = `Attenzione: fuso orario Apps Script "${CONFIG.tz.script}" invece di "${CONFIG.tz.atteso}".`;
+            el.classList.remove('hidden');
+          }
+          if (CONFIG.righeOrariScartate > 0) {
+            const el = $('avviso_tz');
+            const n = CONFIG.righeOrariScartate;
+            el.textContent = (el.classList.contains('hidden') ? '' : el.textContent + ' ') +
+              `Nel foglio Orari ${n === 1 ? 'una riga è incompleta ed è stata ignorata' : n + ' righe sono incomplete e sono state ignorate'}: controlla treno, stazioni e orari (hh:mm).`;
             el.classList.remove('hidden');
           }
         }
